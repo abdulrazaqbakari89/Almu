@@ -207,7 +207,6 @@
   </div>
 </div>
 
-<!-- مودال موحّد: كلمة السر / تأكيد الصندوق / تأكيد العملية / إرجاع / تأكيد عام -->
 <div id="unifiedModal" class="overlay hidden">
   <div class="modal-card">
     <h2 id="unifiedModalTitle" style="margin:0 0 6px; color:var(--primary); font-size:18px; text-align:center;"></h2>
@@ -269,7 +268,6 @@
     </div>
   </div>
 
-  <!-- 1) صفحة اليومية -->
   <div id="page-transfer" class="page active">
     <div class="desktop-split">
       <div>
@@ -346,7 +344,6 @@
     </div>
   </div>
 
-  <!-- 2) صفحة البحث -->
   <div id="page-search" class="page">
     <div class="card no-print">
       <div class="card-title">البحث بين تاريخين</div>
@@ -399,7 +396,6 @@
     </div>
   </div>
 
-  <!-- 3) صفحة بحث عن مادة -->
   <div id="page-itemSearch" class="page">
     <div class="card">
       <div class="card-title">بحث عن مادة</div>
@@ -426,7 +422,6 @@
     </div>
   </div>
 
-  <!-- 4) صفحة التحليل الشهري -->
   <div id="page-analytics" class="page">
     <div class="card">
       <div class="field" style="max-width:260px;"><label>اختر الشهر</label><input type="month" id="analyticsMonth" onchange="loadAnalytics()" /></div>
@@ -440,7 +435,6 @@
     </div>
   </div>
 
-  <!-- 5) صفحة المرتجع -->
   <div id="page-returns" class="page">
     <div class="card">
       <div class="card-title">إرجاع عملية (اليوم الحالي)</div>
@@ -451,7 +445,6 @@
     </div>
   </div>
 
-  <!-- 6) صفحة أرشيف المرتجع -->
   <div id="page-returnsArchive" class="page">
     <div class="card">
       <div class="card-title">أرشيف المرتجع</div>
@@ -469,7 +462,6 @@
     </div>
   </div>
 
-  <!-- 7) صفحة المستخدمين -->
   <div id="page-users" class="page">
     <div class="card">
       <div class="card-title" id="userFormTitle">إضافة مستخدم جديد</div>
@@ -498,6 +490,7 @@
 <div id="toast" class="toast"></div>
 
 <script>
+  const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbycCcnji_5rG0uU__1jxBYHfomrf6UIt-H43IJVIyEzZDxbm4iBYF4t4NJDfof6In8M/exec';
   const TZ = 'Asia/Damascus';
   const BUSINESS_DAY_CUTOFF_HOUR = 3;
   const SESSION_STORAGE_KEY = 'CASHBOX_SESSION_V1';
@@ -523,16 +516,19 @@
   function fmt(n) { return Number(n || 0).toLocaleString('en-US'); }
   function errMsg(err) { return (err && err.message) ? err.message : 'خطأ اتصال بالخادم.'; }
 
-  function callServer(fnName, ...args) {
-    return new Promise((resolve, reject) => {
-      google.script.run
-        .withSuccessHandler(resolve)
-        .withFailureHandler(err => {
-          showToast('فشل الاتصال بالخادم: ' + errMsg(err));
-          reject(err);
-        })
-        [fnName](...args);
-    });
+  async function callServer(fnName, ...args) {
+    try {
+      const response = await fetch(GAS_API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action: fnName, args })
+      });
+      if (!response.ok) throw new Error('HTTP ' + response.status);
+      return await response.json();
+    } catch (err) {
+      showToast('فشل الاتصال بالخادم: ' + errMsg(err));
+      throw err;
+    }
   }
 
   function handleResponseGuard(res) {
@@ -552,8 +548,6 @@
     document.getElementById('loginPass').value = '';
     if (msg) showToast(msg);
   }
-
-  /* ====== المودال الموحّد ====== */
 
   function closeUnifiedModal() {
     modalMode = null; pendingCashPayload = null; pendingTxPayload = null; pendingReturnPayload = null; pendingDeleteUsername = '';
@@ -683,8 +677,6 @@
     }
   }
 
-  /* ====== الجلسات والتنقل ====== */
-
   function applyRolePermissions(role) {
     currentRole = role;
     const isAdmin = (role === 'أدمن');
@@ -748,8 +740,6 @@
     else if (activePageId === 'users') loadUsers();
     else if (activePageId === 'search' && (document.getElementById('searchFrom').value || document.getElementById('searchTo').value)) runDateSearch();
   }
-
-  /* ====== الصندوق واليومية ====== */
 
   function toggleCashSection() {
     const sec = document.getElementById('cashSection'); sec.classList.toggle('hidden');
@@ -862,8 +852,6 @@
     pendingCashPayload = { date: dateVal, cashBox: numVal };
     openCashConfirmModal(currentCashReported ? 'تحديث ترحيل الصندوق' : 'تأكيد ترحيل الصندوق', dateVal, computedNet, numVal);
   }
-
-  /* ====== البحث والتصدير ====== */
 
   function getSearchRangeLabel() {
     const f = document.getElementById('searchFrom').value, t = document.getElementById('searchTo').value;
